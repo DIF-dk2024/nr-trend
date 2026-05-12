@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: nr-plotly-chart-tool
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    healthCheckPath: /healthz
+    envVars:
+      - key: DEFAULT_DATA_PASSWORD
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true

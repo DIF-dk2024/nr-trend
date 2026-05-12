@@ -1,0 +1,1191 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NR • Plotly CSV Chart Tool</title>
+
+  <!-- Plotly CDN -->
+  <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#000;
+      --fg:#fff;
+      --muted:rgba(255,255,255,0.70);
+      --stroke:rgba(255,255,255,0.14);
+      --card:rgba(255,255,255,0.06);
+      --orange:#FF9F0A;
+      --lin:#B0B0B0;
+      --poly:#7A7A7A;
+      --trend:#00C2FF;
+      --ok:#00d48a;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--fg);
+      font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Arial,sans-serif;
+    }
+    .wrap{max-width:1280px;margin:0 auto;padding:18px 18px 26px;}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px;}
+    .title{font-size:18px;font-weight:700;letter-spacing:.2px;text-align:center;flex:1;}
+    .badge{font-size:12px;color:var(--muted);padding:7px 10px;border:1px solid var(--stroke);border-radius:999px;background:transparent;white-space:nowrap;}
+    .grid{display:grid;grid-template-columns:1.65fr 1fr;gap:14px;align-items:start;}
+    @media (max-width:980px){.grid{grid-template-columns:1fr;}.title{text-align:left;}.top{flex-wrap:wrap;}}
+    .chartBox{height:640px;border-radius:18px;overflow:hidden;border:1px solid var(--stroke);background:#000;position:relative;}
+    #plot{width:100%;height:100%;}
+
+    .leftCol{display:flex;flex-direction:column;gap:14px;}
+    .statsBox{
+      border:1px solid var(--stroke);
+      border-radius:18px;
+      background:rgba(255,255,255,0.04);
+      padding:12px 14px;
+    }
+    .statsHead{
+      display:flex;align-items:center;justify-content:space-between;gap:10px;
+      margin-bottom:10px;
+    }
+    .statsTitle{font-size:13px;font-weight:800;color:rgba(255,255,255,0.80);letter-spacing:.2px;}
+    .statsSub{font-size:11px;color:var(--muted);}
+    .statsGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .statCard{
+      border:1px solid var(--stroke);
+      border-radius:14px;
+      background:rgba(0,0,0,0.35);
+      padding:10px 10px;
+      overflow:hidden;
+    }
+    .statCard h4{margin:0 0 6px;font-size:12px;color:rgba(255,255,255,0.78);}
+    .statLine{display:flex;justify-content:space-between;gap:12px;margin:4px 0;}
+    .statKey{font-size:11px;color:var(--muted);}
+    .statVal{font-size:11px;color:rgba(255,255,255,0.90);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:right;white-space:nowrap;}
+    .eq{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;color:rgba(255,255,255,0.86);line-height:1.35;white-space:pre-wrap;}
+    @media (max-width:980px){.statsGrid{grid-template-columns:1fr;}}
+
+    .panel{border:1px solid var(--stroke);border-radius:18px;background:var(--card);padding:14px;}
+    .panel h3{margin:0 0 10px;font-size:14px;color:var(--muted);font-weight:700;letter-spacing:.2px;}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+    .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px;}
+    .buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+    .buttons3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px;}
+    label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;}
+    input,button,select,textarea{
+      width:100%;
+      background:rgba(0,0,0,0.65);
+      border:1px solid var(--stroke);
+      color:var(--fg);
+      border-radius:12px;
+      padding:10px 10px;
+      font-size:14px;
+      outline:none;
+    }
+    input[type="file"]{padding:8px 10px}
+    button{cursor:pointer;font-weight:700;border-radius:12px;}
+    button.primary{background:rgba(255,255,255,0.10);}
+    button.ok{background:rgba(0,212,138,0.12); border-color:rgba(0,212,138,0.35);}
+    button.danger{background:rgba(255,80,80,0.10);}
+    .hint{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.35;}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+    .hr{height:1px;background:var(--stroke);margin:12px 0;}
+    .mini{font-size:11px;color:var(--muted);}
+    .chip{
+      display:inline-flex;align-items:center;gap:8px;
+      padding:6px 10px;border-radius:999px;border:1px solid var(--stroke);
+      background:rgba(0,0,0,0.30); color:var(--muted); font-size:12px;
+    }
+    .chip b{color:rgba(255,255,255,0.85)}
+    .row1{margin-bottom:10px}
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="top">
+      <span class="badge" id="badgeLeft">Точки: —</span>
+      <div class="title" id="topTitle">NR • Инструмент графиков из CSV</div>
+      <span class="badge mono" id="badgeRight">Plotly CDN</span>
+    </div>
+
+    <div class="grid">
+      <div class="leftCol">
+        <div class="chartBox"><div id="plot"></div></div>
+        <div class="statsBox" id="statsBox">
+          <div class="mini">Статистика появится после расчёта…</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>1) Загрузка данных (CSV: Date, Value)</h3>
+
+        <div class="row1">
+          <label>CSV файл (колонки: <span class="mono">Date</span>, <span class="mono">Value</span>)</label>
+          <input id="csvFile" type="file" accept=".csv,text/csv" />
+          <div class="mini" style="margin-top:6px">
+            Поддерживается запятая/точка с запятой/таб; значения могут быть вида <span class="mono">63 000 000 〒</span> или <span class="mono">от 40 410 930 〒</span> — будут очищены до числа.
+          </div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="row1">
+          <label>Дефолтные данные из Git <span class="mini">(меню открывается по паролю из Render Environment Variables)</span></label>
+          <div class="row">
+            <div>
+              <input id="defaultDataPassword" type="password" placeholder="Пароль для дефолтных данных" autocomplete="current-password" />
+            </div>
+            <div>
+              <button class="primary" id="unlockDefaultData" type="button">Открыть меню</button>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <select id="defaultDataset" disabled>
+                <option value="">Сначала введите пароль</option>
+              </select>
+            </div>
+            <div>
+              <button class="ok" id="loadDefaultDataset" type="button" disabled>Загрузить выбранный CSV</button>
+            </div>
+          </div>
+          <div class="mini" id="defaultDataStatus" style="margin-top:6px">Файлы лежат в проекте GitHub, но выдаются приложением только после проверки пароля.</div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="row">
+          <div>
+            <label>Режим загрузки</label>
+            <select id="loadMode">
+              <option value="replace" selected>Заменить базовые точки</option>
+              <option value="append">Добавить к базовым</option>
+            </select>
+          </div>
+          <div>
+            <label>Авто-диапазон оси X <span class="mini">(если X min/max пустые)</span></label>
+            <select id="autoX">
+              <option value="on" selected>Включён</option>
+              <option value="off">Выключён (ручной)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="buttons">
+          <button class="ok" id="applyCSV">Применить CSV</button>
+          <button id="clearCSV">Очистить добавленные точки</button>
+        </div>
+
+        <div class="hr"></div>
+
+        <h3>2) Подписи и оси</h3>
+
+        <div class="row">
+          <div>
+            <label>Заголовок графика</label>
+            <input id="titleInput" type="text" value="Средняя цена — декабрь" />
+          </div>
+          <div>
+            <label>Подпись Y (ось значений)</label>
+            <input id="yTitleInput" type="text" value="Значение" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>Подпись X (ось дат)</label>
+            <input id="xTitleInput" type="text" value="Дата" />
+          </div>
+          <div>
+            <label>Формат Y (пример)</label>
+            <select id="yFormat">
+              <option value="int">Целые числа (1 234 567)</option>
+              <option value="float1">1 знак после запятой</option>
+              <option value="float2" selected>2 знака после запятой</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row3">
+          <div>
+            <label>X min (дата)</label>
+            <input id="xMin" type="date" />
+          </div>
+          <div>
+            <label>X max (дата)</label>
+            <input id="xMax" type="date" />
+          </div>
+          <div>
+            <label>Шаг сетки X (дней)</label>
+            <input id="xStep" type="number" step="1" min="1" placeholder="например 3" />
+          </div>
+        </div>
+
+        <div class="row3">
+          <div>
+            <label>Дата маркера на трендах (★)</label>
+            <input id="markDate" type="date" placeholder="например 2025-12-31" />
+          </div>
+          <div>
+            <label>Показывать маркер</label>
+            <select id="markOn">
+              <option value="on" selected>Включён</option>
+              <option value="off">Выключён</option>
+            </select>
+          </div>
+          <div>
+            <label>Позиция подписи</label>
+            <select id="markTextPos">
+              <option value="top center" selected>Сверху</option>
+              <option value="middle right">Справа</option>
+              <option value="bottom center">Снизу</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row3">
+          <div>
+            <label>Y min</label>
+            <input id="yMin" type="number" step="any" placeholder="например 37000000" />
+          </div>
+          <div>
+            <label>Y max</label>
+            <input id="yMax" type="number" step="any" placeholder="например 39000000" />
+          </div>
+          <div>
+            <label>Шаг сетки Y</label>
+            <input id="yStep" type="number" step="any" placeholder="например 500000" />
+          </div>
+        </div>
+
+        <div class="buttons3">
+          <button class="primary" id="applyAxes">Применить оси</button>
+          <button id="autoAxes">Авто (по данным)</button>
+          <button class="danger" id="resetAll">Сбросить всё</button>
+        </div>
+
+        <div class="hr"></div>
+
+        <h3>3) Ручное добавление точек + тренд</h3>
+
+        <div class="row">
+          <div>
+            <label>Дата</label>
+            <input id="d" type="date" />
+          </div>
+          <div>
+            <label>Value</label>
+            <input id="v" type="text" placeholder="Напр. 38100000 или 38.1" />
+          </div>
+        </div>
+
+        <div class="buttons">
+          <button class="primary" id="addOne">Добавить точку</button>
+          <button id="undo">Удалить последнюю</button>
+          <button class="primary" id="newTrend">Новый тренд</button>
+          <button class="danger" id="resetAdded">Сбросить добавленные</button>
+        </div>
+
+        <div class="hint">
+          <span class="chip"><b>CSV</b> → базовые данные</span>
+          <span class="chip"><b>Квадраты</b> → добавленные</span>
+          <span class="chip"><b>Линии</b> → линейная/полином2</span>
+          <span class="chip"><b>★</b> → значение на выбранную дату</span>
+          <br/><br/>
+          Формат CSV: <span class="mono">Date,Value</span> (пример: <span class="mono">2025-12-01,37500000</span>).
+          Можно задать X max дальше данных (например <span class="mono">2026-01-15</span>) — тренды будут продолжены.
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // ====== BASE DATA (defaults; can be replaced by CSV) ======
+  // (не важно, если ты загружаешь CSV — это просто стартовые точки)
+  let BASE = [
+    {"date":"2025-12-01","value":37541293.73},
+    {"date":"2025-12-02","value":37716641.36},
+    {"date":"2025-12-03","value":37650157.06}
+  ];
+
+  let added = [];
+  let stack = [];
+  let trend = null; // {a,b} for y=a+b*x over all points
+
+  // Axis & style
+  const ORANGE = getComputedStyle(document.documentElement).getPropertyValue('--orange').trim();
+  const LIN    = getComputedStyle(document.documentElement).getPropertyValue('--lin').trim();
+  const POLY   = getComputedStyle(document.documentElement).getPropertyValue('--poly').trim();
+  const TREND  = getComputedStyle(document.documentElement).getPropertyValue('--trend').trim();
+
+  // DOM
+  const elD = document.getElementById('d');
+  const elV = document.getElementById('v');
+  const badgeLeft = document.getElementById('badgeLeft');
+  const badgeRight = document.getElementById('badgeRight');
+
+  const csvFile = document.getElementById('csvFile');
+  const loadMode = document.getElementById('loadMode');
+  const autoX = document.getElementById('autoX');
+  const defaultDataPassword = document.getElementById('defaultDataPassword');
+  const unlockDefaultData = document.getElementById('unlockDefaultData');
+  const defaultDataset = document.getElementById('defaultDataset');
+  const loadDefaultDataset = document.getElementById('loadDefaultDataset');
+  const defaultDataStatus = document.getElementById('defaultDataStatus');
+
+  const titleInput = document.getElementById('titleInput');
+  const xTitleInput = document.getElementById('xTitleInput');
+  const yTitleInput = document.getElementById('yTitleInput');
+  const yFormat = document.getElementById('yFormat');
+
+  const xMin = document.getElementById('xMin');
+  const xMax = document.getElementById('xMax');
+  const xStep = document.getElementById('xStep');
+  const yMin = document.getElementById('yMin');
+  const yMax = document.getElementById('yMax');
+  const yStep = document.getElementById('yStep');
+
+  const markDate = document.getElementById('markDate');
+  const markOn = document.getElementById('markOn');
+  const markTextPos = document.getElementById('markTextPos');
+
+  // ====== Helpers ======
+  function normalizeDate(d) {
+    const s = String(d ?? "").trim();
+    if (!s) return null;
+
+    // yyyy-mm-dd
+    const m1 = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m1) return `${m1[1]}-${m1[2]}-${m1[3]}`;
+
+    // dd.mm.yyyy
+    const m2 = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+    if (m2) return `${m2[3]}-${String(m2[2]).padStart(2,'0')}-${String(m2[1]).padStart(2,'0')}`;
+
+    // m/d/yyyy or d/m/yyyy. If unambiguous, infer by the number > 12; otherwise use m/d/yyyy.
+    const m3 = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (m3) {
+      let a = Number(m3[1]), b = Number(m3[2]);
+      let month, day;
+      if (a > 12 && b <= 12) { day = a; month = b; }
+      else { month = a; day = b; }
+      return `${m3[3]}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    }
+
+    const dt = new Date(s);
+    if (isNaN(dt.getTime())) return null;
+    return dt.toISOString().slice(0,10);
+  }
+
+  function toNumberLoose(x) {
+    if (x === null || x === undefined) return NaN;
+    const s = String(x).trim();
+    if (!s) return NaN;
+
+    const digits = s.replace(/\D+/g, '');
+    if (digits.length >= 1 && (s.includes(' ') || /[^\d.,-]/.test(s))) {
+      return Number(digits);
+    }
+
+    const t = s.replace(',', '.');
+    const v = Number(t);
+    if (isFinite(v)) return v;
+
+    return digits ? Number(digits) : NaN;
+  }
+
+  function uniqueByDate(rows) {
+    const m = new Map();
+    for (const r of rows) {
+      const d = normalizeDate(r.date);
+      const v = Number(r.value);
+      if (d && isFinite(v)) m.set(d, v);
+    }
+    return Array.from(m.entries())
+      .sort((a,b)=>a[0].localeCompare(b[0]))
+      .map(([date,value]) => ({date, value}));
+  }
+
+  function allData() { return uniqueByDate(BASE.concat(added)); }
+
+  function getXRangeFromData() {
+    const rows = uniqueByDate(BASE);
+    if (!rows.length) return {min:null, max:null};
+    return {min: rows[0].date, max: rows[rows.length-1].date};
+  }
+
+  function toDayIndex(isoDate, startDate) {
+    const d0 = new Date(startDate + "T00:00:00");
+    const d1 = new Date(isoDate + "T00:00:00");
+    return (d1 - d0) / (1000*60*60*24);
+  }
+
+  function fmtGroupedInt(x) {
+    if (!isFinite(x)) return "—";
+    return Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  }
+
+  function formatLabel(y) {
+    if (!isFinite(y)) return "—";
+    const mode = yFormat.value;
+    if (mode === "float1") return (Math.round(y*10)/10).toFixed(1);
+    if (mode === "float2") return (Math.round(y*100)/100).toFixed(2);
+    return fmtGroupedInt(y);
+  }
+
+  function computeYNiceRange(values) {
+    const v = values.filter(x=>isFinite(x));
+    if (!v.length) return {min:null, max:null, step:null};
+
+    let mn = Math.min(...v);
+    let mx = Math.max(...v);
+    if (mn === mx) { mn = mn * 0.98; mx = mx * 1.02; }
+
+    const pad = (mx - mn) * 0.08;
+    mn -= pad; mx += pad;
+
+    const span = mx - mn;
+    const rawStep = span / 6;
+    const pow = Math.pow(10, Math.floor(Math.log10(rawStep)));
+    const candidates = [1,2,2.5,5,10].map(k=>k*pow);
+    let step = candidates[0];
+    for (const c of candidates) if (Math.abs(rawStep - c) < Math.abs(rawStep - step)) step = c;
+
+    const mn2 = Math.floor(mn/step)*step;
+    const mx2 = Math.ceil(mx/step)*step;
+
+    return {min: mn2, max: mx2, step};
+  }
+
+  // ====== Stats helpers ======
+  function pearson(a, b) {
+    const xs = [], ys = [];
+    for (let i=0; i<Math.min(a.length, b.length); i++) {
+      const x = Number(a[i]), y = Number(b[i]);
+      if (isFinite(x) && isFinite(y)) { xs.push(x); ys.push(y); }
+    }
+    const n = xs.length;
+    if (n < 2) return NaN;
+    let sx=0, sy=0;
+    for (let i=0;i<n;i++){ sx+=xs[i]; sy+=ys[i]; }
+    const mx = sx/n, my = sy/n;
+    let sxx=0, syy=0, sxy=0;
+    for (let i=0;i<n;i++){
+      const dx = xs[i]-mx, dy = ys[i]-my;
+      sxx += dx*dx; syy += dy*dy; sxy += dx*dy;
+    }
+    const denom = Math.sqrt(sxx*syy);
+    if (denom < 1e-12) return NaN;
+    return sxy/denom;
+  }
+
+  function quantile(arr, q) {
+    const v = arr.filter(x=>isFinite(x)).slice().sort((a,b)=>a-b);
+    if (!v.length) return NaN;
+    const pos = (v.length-1)*q;
+    const lo = Math.floor(pos), hi = Math.ceil(pos);
+    if (lo === hi) return v[lo];
+    const w = pos - lo;
+    return v[lo]*(1-w) + v[hi]*w;
+  }
+
+  function mean(arr){
+    const v = arr.filter(x=>isFinite(x));
+    if (!v.length) return NaN;
+    return v.reduce((a,b)=>a+b,0)/v.length;
+  }
+
+  function std0(arr){
+    const v = arr.filter(x=>isFinite(x));
+    if (v.length < 2) return NaN;
+    const m = mean(v);
+    let s=0;
+    for (const x of v) s += (x-m)*(x-m);
+    return Math.sqrt(s/v.length);
+  }
+
+  function median(arr){ return quantile(arr, 0.5); }
+
+  function fmtCoef(x){
+    if (!isFinite(x)) return "—";
+    const ax = Math.abs(x);
+    if (ax === 0) return "0";
+    if (ax >= 1e6 || ax < 1e-3) return x.toExponential(4);
+    return x.toFixed(6).replace(/0+$/,'').replace(/\.$/,'');
+  }
+
+  function updateStatsBox() {
+    const box = document.getElementById('statsBox');
+    if (!box) return;
+
+    const base = uniqueByDate(BASE);
+    if (!base.length) {
+      box.innerHTML = '<div class="mini">Нет данных.</div>';
+      return;
+    }
+
+    const r = getXRangeFromData();
+    const startDate = r.min || base[0].date;
+    const endDate = r.max || base[base.length-1].date;
+
+    const ys = base.map(p=>Number(p.value));
+    const xs = base.map(p=>toDayIndex(p.date, startDate));
+
+    const lin = fitLin(base, startDate);
+    const p2  = fitPoly2(base, startDate);
+
+    const yhat1 = lin ? xs.map(x=>predLin(lin, x)) : [];
+    const yhat2 = p2  ? xs.map(x=>predP2(p2,  x)) : [];
+
+    const r1 = lin ? pearson(ys, yhat1) : NaN;
+    const r2 = p2  ? pearson(ys, yhat2) : NaN;
+
+    const md = normalizeDate(markDate.value) || endDate;
+    const mdIdx = toDayIndex(md, startDate);
+    const y31_1 = lin ? predLin(lin, mdIdx) : NaN;
+    const y31_2 = p2  ? predP2(p2,  mdIdx) : NaN;
+    const y31_t = trend ? predLin(trend, mdIdx) : NaN;
+
+    // Summary
+    const n = base.length;
+    const yMinV = Math.min(...ys.filter(v=>isFinite(v)));
+    const yMaxV = Math.max(...ys.filter(v=>isFinite(v)));
+    const yMean = mean(ys);
+    const yMed  = median(ys);
+    const yStd  = std0(ys);
+    const p10   = quantile(ys, 0.10);
+    const p90   = quantile(ys, 0.90);
+
+    const first = ys.find(v=>isFinite(v));
+    const last = ys.slice().reverse().find(v=>isFinite(v));
+    const delta = (isFinite(first) && isFinite(last)) ? (last - first) : NaN;
+    const deltaPct = (isFinite(first) && first !== 0 && isFinite(delta)) ? (delta/first*100) : NaN;
+
+    // Equations (x = days since startDate)
+    const eqLin = lin ? `y = ${fmtCoef(lin.a)} + ${fmtCoef(lin.b)}·x` : '—';
+    const eqP2  = p2  ? `y = ${fmtCoef(p2.a)} + ${fmtCoef(p2.b)}·x + ${fmtCoef(p2.c)}·x²` : '—';
+    const eqT   = trend ? `y = ${fmtCoef(trend.a)} + ${fmtCoef(trend.b)}·x` : null;
+
+    const head = `
+      <div class="statsHead">
+        <div>
+          <div class="statsTitle">Регрессии и статистика</div>
+          <div class="statsSub">x = дни от ${startDate} • N = ${n} • ${startDate} → ${endDate}</div>
+        </div>
+        <div class="chip"><b>★</b> ${md}</div>
+      </div>
+    `;
+
+    const cardSummary = `
+      <div class="statCard">
+        <h4>Сводка по данным</h4>
+        <div class="statLine"><div class="statKey">Min / Max</div><div class="statVal">${formatLabel(yMinV)} / ${formatLabel(yMaxV)}</div></div>
+        <div class="statLine"><div class="statKey">Mean / Median</div><div class="statVal">${formatLabel(yMean)} / ${formatLabel(yMed)}</div></div>
+        <div class="statLine"><div class="statKey">Std (σ)</div><div class="statVal">${formatLabel(yStd)}</div></div>
+        <div class="statLine"><div class="statKey">P10 / P90</div><div class="statVal">${formatLabel(p10)} / ${formatLabel(p90)}</div></div>
+        <div class="statLine"><div class="statKey">Δ (first→last)</div><div class="statVal">${formatLabel(delta)} (${isFinite(deltaPct)?deltaPct.toFixed(2):"—"}%)</div></div>
+      </div>
+    `;
+
+    const cardLin = `
+      <div class="statCard">
+        <h4>Линейная</h4>
+        <div class="eq">${eqLin}</div>
+        <div class="statLine"><div class="statKey">r(y, ŷ)</div><div class="statVal">${isFinite(r1)?r1.toFixed(4):"—"}</div></div>
+        <div class="statLine"><div class="statKey">R²</div><div class="statVal">${isFinite(r1)?(r1*r1).toFixed(4):"—"}</div></div>
+        <div class="statLine"><div class="statKey">★ y(${md})</div><div class="statVal">${formatLabel(y31_1)}</div></div>
+      </div>
+    `;
+
+    const cardP2 = `
+      <div class="statCard">
+        <h4>Полином 2-й степени</h4>
+        <div class="eq">${eqP2}</div>
+        <div class="statLine"><div class="statKey">r(y, ŷ)</div><div class="statVal">${isFinite(r2)?r2.toFixed(4):"—"}</div></div>
+        <div class="statLine"><div class="statKey">R²</div><div class="statVal">${isFinite(r2)?(r2*r2).toFixed(4):"—"}</div></div>
+        <div class="statLine"><div class="statKey">★ y(${md})</div><div class="statVal">${formatLabel(y31_2)}</div></div>
+      </div>
+    `;
+
+    const cardTrend = trend ? `
+      <div class="statCard">
+        <h4>TREND (по всем точкам)</h4>
+        <div class="eq">${eqT}</div>
+        <div class="statLine"><div class="statKey">★ y(${md})</div><div class="statVal">${formatLabel(y31_t)}</div></div>
+        <div class="mini" style="margin-top:6px">TREND строится после кнопки «Новый тренд» (учитывает добавленные точки).</div>
+      </div>
+    ` : `
+      <div class="statCard">
+        <h4>TREND (по всем точкам)</h4>
+        <div class="mini">Нажми «Новый тренд», чтобы посчитать регрессию по базовым + добавленным точкам.</div>
+      </div>
+    `;
+
+    box.innerHTML = head + `<div class="statsGrid">${cardSummary}${cardLin}${cardP2}${cardTrend}</div>`;
+  }
+
+
+  // ====== Regression ======
+  function fitLin(rows, startDate) {
+    const xs=[], ys=[];
+    for (const r of rows) {
+      const x = toDayIndex(r.date, startDate);
+      const y = Number(r.value);
+      if (isFinite(x) && isFinite(y)) { xs.push(x); ys.push(y); }
+    }
+    const n = xs.length;
+    if (n < 2) return null;
+    let sx=0, sy=0, sxx=0, sxy=0;
+    for (let i=0;i<n;i++) {
+      const x=xs[i], y=ys[i];
+      sx+=x; sy+=y; sxx+=x*x; sxy+=x*y;
+    }
+    const denom = (n*sxx - sx*sx);
+    if (Math.abs(denom) < 1e-12) return null;
+    const b = (n*sxy - sx*sy)/denom;
+    const a = (sy - b*sx)/n;
+    return {a,b};
+  }
+
+  function fitPoly2(rows, startDate) {
+    const xs=[], ys=[];
+    for (const r of rows) {
+      const x = toDayIndex(r.date, startDate);
+      const y = Number(r.value);
+      if (isFinite(x) && isFinite(y)) { xs.push(x); ys.push(y); }
+    }
+    const n = xs.length;
+    if (n < 3) return null;
+    let sx=0, sx2=0, sx3=0, sx4=0, sy=0, sxy=0, sx2y=0;
+    for (let i=0;i<n;i++) {
+      const x=xs[i], y=ys[i];
+      const x2=x*x;
+      sx+=x; sx2+=x2; sx3+=x2*x; sx4+=x2*x2;
+      sy+=y; sxy+=x*y; sx2y+=x2*y;
+    }
+    const A = [
+      [n,  sx,  sx2, sy],
+      [sx, sx2, sx3, sxy],
+      [sx2,sx3, sx4, sx2y]
+    ];
+    for (let col=0; col<3; col++) {
+      let piv=col;
+      for (let r=col+1; r<3; r++) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv=r;
+      if (Math.abs(A[piv][col]) < 1e-12) return null;
+      if (piv !== col) { const tmp=A[col]; A[col]=A[piv]; A[piv]=tmp; }
+      const div=A[col][col];
+      for (let c=col; c<4; c++) A[col][c]/=div;
+      for (let r=0; r<3; r++) {
+        if (r===col) continue;
+        const f=A[r][col];
+        for (let c=col; c<4; c++) A[r][c]-=f*A[col][c];
+      }
+    }
+    return {a:A[0][3], b:A[1][3], c:A[2][3]};
+  }
+
+  function predLin(f, x) { return f.a + f.b*x; }
+  function predP2(f, x)  { return f.a + f.b*x + f.c*x*x; }
+
+  // ====== CSV parsing ======
+  function sniffDelimiter(firstLine) {
+    const counts = [
+      {d:',', c:(firstLine.match(/,/g)||[]).length},
+      {d:';', c:(firstLine.match(/;/g)||[]).length},
+      {d:'\t', c:(firstLine.match(/\t/g)||[]).length},
+    ].sort((a,b)=>b.c-a.c);
+    return counts[0].c ? counts[0].d : ',';
+  }
+
+  function parseCSV(text) {
+    const cleaned = text.replace(/^\uFEFF/, '');
+    const lines = cleaned.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+    if (!lines.length) return [];
+
+    const delim = sniffDelimiter(lines[0]);
+    const header = lines[0].split(delim).map(s=>s.trim().toLowerCase());
+    const idxDate = header.indexOf('date');
+    const idxValue = header.indexOf('value');
+
+    const out = [];
+    for (let i=1; i<lines.length; i++) {
+      const parts = lines[i].split(delim);
+      const rawD = (idxDate >= 0 ? parts[idxDate] : parts[0]) ?? '';
+      const rawV = (idxValue >= 0 ? parts[idxValue] : parts[1]) ?? '';
+      const d = normalizeDate(rawD);
+      const v = toNumberLoose(rawV);
+      if (d && isFinite(v)) out.push({date:d, value:v});
+    }
+    return uniqueByDate(out);
+  }
+
+  // ====== Layout controls ======
+  let manualX = {min:null, max:null, stepDays:null};
+  let manualY = {min:null, max:null, step:null};
+
+  function ensureDateInputs() {
+    const r = getXRangeFromData();
+
+    // set defaults only if empty (do not limit user choices!)
+    if (!elD.value) elD.value = r.max || r.min || new Date().toISOString().slice(0,10);
+    if (!xMin.value) xMin.value = r.min || "";
+    if (!xMax.value) xMax.value = r.max || "";
+
+    if (!markDate.value) markDate.value = (r.max || r.min || new Date().toISOString().slice(0,10));
+
+    badgeRight.textContent = (r.min && r.max) ? `${r.min} → ${r.max}` : "—";
+  }
+
+  function getTickValsTexts(rangeMin, rangeMax, stepDays) {
+    if (!rangeMin || !rangeMax || !stepDays || !isFinite(stepDays) || stepDays < 1) {
+      return {tickvals:null, ticktext:null};
+    }
+    const start = new Date(rangeMin + "T00:00:00");
+    const end = new Date(rangeMax + "T00:00:00");
+    const tickvals = [];
+    const ticktext = [];
+    let d = new Date(start.getTime());
+    while (d <= end) {
+      const iso = d.toISOString().slice(0,10);
+      tickvals.push(iso);
+      const day = iso.slice(8,10);
+      const month = iso.slice(5,7);
+      const mm = ["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"][Number(month)-1] || "";
+      ticktext.push(`${day} ${mm}`);
+      d = new Date(d.getTime() + stepDays*24*3600*1000);
+    }
+    return {tickvals, ticktext};
+  }
+
+  function yTickFormat() {
+    const v = yFormat.value;
+    if (v === 'float1') return ",.1f";
+    if (v === 'float2') return ",.2f";
+    return ",.0f";
+  }
+
+  function numOrNull(v){
+    const s = String(v ?? "").trim();
+    if (!s) return null;
+    const n = Number(s);
+    return isFinite(n) ? n : null;
+  }
+
+
+  function pickRange() {
+    const r = getXRangeFromData();
+    const dataMin = r.min || "2025-12-01";
+    const dataMax = r.max || "2025-12-31";
+
+    // Auto mode uses data bounds IF xMin/xMax are empty.
+    // Manual mode uses xMin/xMax values.
+    const minV = normalizeDate(xMin.value);
+    const maxV = normalizeDate(xMax.value);
+
+    const useAuto = (autoX.value === 'on');
+    const rangeMin = (useAuto && !minV) ? dataMin : (minV || dataMin);
+    const rangeMax = (useAuto && !maxV) ? dataMax : (maxV || dataMax);
+
+    return {rangeMin, rangeMax, dataMin, dataMax};
+  }
+
+  // ====== Plot build ======
+  function buildTraces() {
+    const base = uniqueByDate(BASE);
+
+    const {rangeMin, rangeMax, dataMin} = pickRange();
+    const startDate = dataMin || (base[0]?.date) || "2025-12-01";
+
+    const d0 = new Date(rangeMin + "T00:00:00");
+    const d1 = new Date(rangeMax + "T00:00:00");
+    const spanDays = Math.max(1, Math.round((d1 - d0)/(24*3600*1000)));
+
+    const lin = fitLin(base, startDate);
+    const p2  = fitPoly2(base, startDate);
+
+    const traces = [];
+
+    // base points
+    traces.push({
+      x: base.map(r=>r.date),
+      y: base.map(r=>r.value),
+      type: "scatter",
+      mode: "markers",
+      marker: {color: ORANGE, size: 9},
+      hovertemplate: "<b>%{x}</b><br>%{y:,.2f}<extra></extra>",
+    });
+
+    // linear
+    if (lin) {
+      const xs = [], ys = [];
+      for (let i=0; i<=spanDays; i++) {
+        const frac = i / spanDays;
+        const xDay = (new Date(d0.getTime() + frac*(d1-d0))).toISOString().slice(0,19);
+        const xIdx = toDayIndex(xDay.slice(0,10), startDate);
+        xs.push(xDay);
+        ys.push(predLin(lin, xIdx));
+      }
+      traces.push({x:xs,y:ys,type:"scatter",mode:"lines",line:{color:LIN,width:2,shape:"linear"}});
+    }
+
+    // poly2
+    if (p2) {
+      const xs = [], ys = [];
+      for (let i=0; i<=spanDays; i++) {
+        const frac = i / spanDays;
+        const xDay = (new Date(d0.getTime() + frac*(d1-d0))).toISOString().slice(0,19);
+        const xIdx = toDayIndex(xDay.slice(0,10), startDate);
+        xs.push(xDay);
+        ys.push(predP2(p2, xIdx));
+      }
+      traces.push({x:xs,y:ys,type:"scatter",mode:"lines",line:{color:POLY,width:2,shape:"linear"}});
+    }
+
+    // added points
+    if (added.length) {
+      const a = uniqueByDate(added);
+      traces.push({
+        x: a.map(r=>r.date),
+        y: a.map(r=>r.value),
+        type:"scatter",
+        mode:"markers",
+        marker:{symbol:"square-open",size:11,color:TREND,line:{color:TREND,width:2.5}},
+      });
+    }
+
+    // trend over all points (optional)
+    if (trend) {
+      const xs=[], ys=[];
+      for (let i=0; i<=spanDays; i++) {
+        const frac = i / spanDays;
+        const xDay = (new Date(d0.getTime() + frac*(d1-d0))).toISOString().slice(0,19);
+        const xIdx = toDayIndex(xDay.slice(0,10), startDate);
+        xs.push(xDay);
+        ys.push(predLin(trend, xIdx));
+      }
+      traces.push({x:xs,y:ys,type:"scatter",mode:"lines",line:{color:TREND,width:3,shape:"linear"}});
+    }
+
+    // ★ marker date for lines
+    const md = normalizeDate(markDate.value);
+    if (markOn.value === "on" && md) {
+      const xIdx = toDayIndex(md, startDate);
+
+      function star(y, color, label) {
+        if (!isFinite(y)) return;
+        traces.push({
+          x: [md],
+          y: [y],
+          type: "scatter",
+          mode: "markers+text",
+          marker: {symbol:"star", size: 14, color: color, line:{color:color, width:1}},
+          text: [label],
+          textposition: markTextPos.value || "top center",
+          textfont: {color: "rgba(255,255,255,0.92)", size: 12},
+          hovertemplate: `<b>${md}</b><br>${label}<extra></extra>`,
+        });
+      }
+
+      if (lin)  star(predLin(lin, xIdx), LIN,  `Линейная: ${formatLabel(predLin(lin, xIdx))}`);
+      if (p2)   star(predP2(p2,  xIdx), POLY, `Полином2: ${formatLabel(predP2(p2, xIdx))}`);
+      if (trend)star(predLin(trend,xIdx), TREND,`TREND: ${formatLabel(predLin(trend, xIdx))}`);
+    }
+
+    return {traces, rangeMin, rangeMax};
+  }
+
+  function buildLayout(rangeMin, rangeMax) {
+    const rows = uniqueByDate(BASE);
+    const ys = rows.map(r=>r.value).filter(v=>isFinite(v));
+    const niceY = computeYNiceRange(ys);
+
+    // ticks for x (optional)
+    manualX.stepDays = numOrNull(xStep.value);
+    const ticks = getTickValsTexts(rangeMin, rangeMax, manualX.stepDays);
+
+    // y
+    manualY.min = numOrNull(yMin.value);
+    manualY.max = numOrNull(yMax.value);
+    manualY.step = numOrNull(yStep.value);
+
+    const y_min = (manualY.min !== null) ? manualY.min : niceY.min;
+    const y_max = (manualY.max !== null) ? manualY.max : niceY.max;
+    const y_step = (manualY.step !== null) ? manualY.step : niceY.step;
+
+    return {
+      paper_bgcolor: "#000",
+      plot_bgcolor: "#000",
+      margin: {l: 110, r: 20, t: 34, b: 70},
+      showlegend: false,
+      hovermode: "closest",
+      title: {text: titleInput.value || "", x: 0.5, xanchor: "center", font:{color:"rgba(255,255,255,0.90)", size: 16}},
+      xaxis: {
+        type: "date",
+        range: [rangeMin, rangeMax],
+        tickmode: ticks.tickvals ? "array" : "auto",
+        tickvals: ticks.tickvals,
+        ticktext: ticks.ticktext,
+        showgrid: true,
+        gridcolor: "rgba(255,255,255,0.14)",
+        zeroline: false,
+        color: "rgba(255,255,255,0.85)",
+        title: {text: xTitleInput.value || "Дата"}
+      },
+      yaxis: {
+        range: (isFinite(y_min) && isFinite(y_max)) ? [y_min, y_max] : undefined,
+        dtick: (isFinite(y_step) ? y_step : undefined),
+        tickformat: yTickFormat(),
+        showgrid: true,
+        gridcolor: "rgba(255,255,255,0.14)",
+        zeroline: false,
+        color: "rgba(255,255,255,0.85)",
+        title: {text: yTitleInput.value || "Значение", standoff: 20}
+      }
+    };
+  }
+
+  function redraw() {
+    const base = uniqueByDate(BASE);
+    badgeLeft.textContent = `Точки: ${base.length}`;
+
+    const built = buildTraces();
+    const layout = buildLayout(built.rangeMin, built.rangeMax);
+    const config = {
+      responsive: true,
+      displayModeBar: true,
+      displaylogo: false,
+      toImageButtonOptions: {format:"png", filename:"nr-chart", height: 720, width: 1280, scale: 2}
+    };
+    Plotly.react("plot", built.traces, layout, config);
+  
+    updateStatsBox();
+  }
+
+  // ====== Actions ======
+  function addPoint(d, v) {
+    const nd = normalizeDate(d);
+    const nv = toNumberLoose(v);
+    if (!nd || !isFinite(nv)) return;
+    stack.push(JSON.parse(JSON.stringify(added)));
+    added.push({date:nd, value:nv});
+    added = uniqueByDate(added);
+    redraw();
+  }
+
+  document.getElementById('addOne').addEventListener('click', () => addPoint(elD.value, elV.value));
+  document.getElementById('undo').addEventListener('click', () => {
+    if (!stack.length) return;
+    added = stack.pop();
+    redraw();
+  });
+
+  document.getElementById('newTrend').addEventListener('click', () => {
+    const r = getXRangeFromData();
+    const startDate = r.min || (uniqueByDate(BASE)[0]?.date) || "2025-12-01";
+    trend = fitLin(allData(), startDate);
+    redraw();
+  });
+
+  document.getElementById('resetAdded').addEventListener('click', () => {
+    stack.push(JSON.parse(JSON.stringify(added)));
+    added = [];
+    trend = null;
+    redraw();
+  });
+
+  document.getElementById('clearCSV').addEventListener('click', () => {
+    added = [];
+    trend = null;
+    stack = [];
+    redraw();
+  });
+
+  document.getElementById('resetAll').addEventListener('click', () => {
+    BASE = [
+      {"date":"2025-12-01","value":37541293.73},
+      {"date":"2025-12-02","value":37716641.36},
+      {"date":"2025-12-03","value":37650157.06}
+    ];
+    added = [];
+    stack = [];
+    trend = null;
+
+    titleInput.value = "Средняя цена — декабрь";
+    xTitleInput.value = "Дата";
+    yTitleInput.value = "Значение";
+    yFormat.value = "int";
+    autoX.value = "on";
+
+    // clear manual fields
+    xMin.value = ""; xMax.value = ""; xStep.value = "";
+    markDate.value = "";
+    yMin.value = ""; yMax.value = ""; yStep.value = "";
+
+    ensureDateInputs();
+    redraw();
+  });
+
+  document.getElementById('applyAxes').addEventListener('click', () => {
+    // No constraints: user can set X beyond the data, e.g., 2026-01-15.
+    redraw();
+  });
+
+  document.getElementById('autoAxes').addEventListener('click', () => {
+    yMin.value = ""; yMax.value = ""; yStep.value = "";
+    redraw();
+  });
+
+  // live updates on marker controls
+  markDate.addEventListener('change', redraw);
+  markOn.addEventListener('change', redraw);
+  markTextPos.addEventListener('change', redraw);
+  yFormat.addEventListener('change', redraw);
+  autoX.addEventListener('change', redraw);
+
+  // ====== Default datasets from Git / Render ======
+  let defaultDatasets = [];
+  let defaultDataUnlocked = false;
+
+  function setDefaultDataStatus(text, ok=false) {
+    if (!defaultDataStatus) return;
+    defaultDataStatus.textContent = text;
+    defaultDataStatus.style.color = ok ? 'rgba(0,212,138,0.95)' : 'rgba(255,255,255,0.70)';
+  }
+
+  async function refreshDefaultDatasetList() {
+    if (!defaultDataset) return;
+    try {
+      const resp = await fetch('/api/default-datasets', {cache:'no-store'});
+      if (!resp.ok) throw new Error('Не удалось получить список файлов');
+      const payload = await resp.json();
+      defaultDatasets = payload.datasets || [];
+      defaultDataset.innerHTML = '';
+      if (!defaultDatasets.length) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Нет доступных файлов';
+        defaultDataset.appendChild(opt);
+        return;
+      }
+      for (const ds of defaultDatasets) {
+        const opt = document.createElement('option');
+        opt.value = ds.key;
+        opt.textContent = ds.label || ds.filename || ds.key;
+        defaultDataset.appendChild(opt);
+      }
+    } catch (err) {
+      defaultDataset.innerHTML = '<option value="">Ошибка списка файлов</option>';
+      setDefaultDataStatus(err.message || 'Ошибка списка файлов');
+    }
+  }
+
+  if (unlockDefaultData) {
+    unlockDefaultData.addEventListener('click', async () => {
+      const password = defaultDataPassword?.value || '';
+      if (!password.trim()) {
+        setDefaultDataStatus('Введите пароль для активации меню.');
+        return;
+      }
+      try {
+        const resp = await fetch('/api/unlock-default-data', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({password})
+        });
+        const payload = await resp.json().catch(()=>({}));
+        if (!resp.ok || !payload.ok) throw new Error(payload.error || 'Пароль не принят');
+        defaultDataUnlocked = true;
+        defaultDataset.disabled = false;
+        loadDefaultDataset.disabled = false;
+        setDefaultDataStatus('Меню активировано. Выберите CSV и нажмите «Загрузить выбранный CSV».', true);
+      } catch (err) {
+        defaultDataUnlocked = false;
+        defaultDataset.disabled = true;
+        loadDefaultDataset.disabled = true;
+        setDefaultDataStatus(err.message || 'Ошибка проверки пароля');
+      }
+    });
+  }
+
+  if (loadDefaultDataset) {
+    loadDefaultDataset.addEventListener('click', async () => {
+      if (!defaultDataUnlocked) {
+        setDefaultDataStatus('Сначала введите пароль и откройте меню.');
+        return;
+      }
+      const key = defaultDataset?.value || '';
+      if (!key) {
+        setDefaultDataStatus('Выберите CSV из списка.');
+        return;
+      }
+      try {
+        const resp = await fetch(`/api/data/${encodeURIComponent(key)}`, {cache:'no-store'});
+        const text = await resp.text();
+        if (!resp.ok) {
+          let msg = 'Не удалось загрузить CSV';
+          try { msg = JSON.parse(text).error || msg; } catch(e) {}
+          throw new Error(msg);
+        }
+        const rows = parseCSV(text);
+        if (!rows.length) throw new Error('CSV загружен, но строки Date/Value не распознаны');
+        applyCSVData(rows);
+        const meta = defaultDatasets.find(x => x.key === key) || {};
+        if (meta.title) titleInput.value = meta.title;
+        if (meta.y_title) yTitleInput.value = meta.y_title;
+        if (meta.y_format) yFormat.value = meta.y_format;
+        redraw();
+        setDefaultDataStatus(`Загружено: ${meta.filename || key} • строк: ${rows.length}`, true);
+      } catch (err) {
+        setDefaultDataStatus(err.message || 'Ошибка загрузки CSV');
+      }
+    });
+  }
+
+  refreshDefaultDatasetList();
+
+  // ====== CSV apply ======
+  function applyCSVData(rows) {
+    if (!rows.length) return;
+
+    if (loadMode.value === 'replace') {
+      BASE = rows;
+      added = [];
+      stack = [];
+      trend = null;
+    } else {
+      BASE = uniqueByDate(BASE.concat(rows));
+    }
+
+    // Set defaults if empty, but do not limit max/min
+    const r = getXRangeFromData();
+    if (!xMin.value) xMin.value = r.min || "";
+    if (!xMax.value) xMax.value = r.max || "";
+
+    if (!elD.value) elD.value = r.max || r.min || new Date().toISOString().slice(0,10);
+    if (!markDate.value) markDate.value = r.max || r.min || new Date().toISOString().slice(0,10);
+
+    // Suggest nice Y placeholders
+    const ys = uniqueByDate(BASE).map(r=>r.value).filter(v=>isFinite(v));
+    const nice = computeYNiceRange(ys);
+    if (nice.min !== null && yMin.value === "") yMin.placeholder = String(nice.min);
+    if (nice.max !== null && yMax.value === "") yMax.placeholder = String(nice.max);
+    if (nice.step !== null && yStep.value === "") yStep.placeholder = String(nice.step);
+
+    redraw();
+  }
+
+  document.getElementById('applyCSV').addEventListener('click', async () => {
+    const file = csvFile.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const rows = parseCSV(text);
+    applyCSVData(rows);
+  });
+
+  // Initial setup
+  ensureDateInputs();
+  redraw();
+</script>
+</body>
+</html>
